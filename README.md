@@ -10,8 +10,8 @@ Dự án được thiết kế theo kiến trúc **modular** (mỗi script nằm
 
 | Tên Script | Thư mục | Mô tả | Cài đặt nhanh (Tampermonkey) |
 | :--- | :--- | :--- | :--- |
-| **1. Audio Loop & Dictation Helper** (`v2.0`) | [`scripts/audio-loop-dictation`](./scripts/audio-loop-dictation) | Tự động lặp lại câu nghe (Loop vô hạn), Nghe thụ động tự chuyển câu (Auto-Next), Lặp đoạn A-B, Phím tắt tua nhanh & Khung luyện chép chính tả (Dictation) chấm điểm tự động. | [**👉 Cài đặt (Raw Link)**](https://raw.githubusercontent.com/GiapKun/study4-audio-helper/main/scripts/audio-loop-dictation/study4-toeic-audio.user.js) |
-| **2. Reading & Part 5 Helper** (`v1.0`) | [`scripts/reading-part5-helper`](./scripts/reading-part5-helper) | Luyện tốc độ Part 5 (Đồng hồ cảnh báo 20s–30s/câu + Phím tắt `A/B/C/D` chọn đáp án tự qua câu), Lọc câu sai, Chế độ **Che đáp án để làm lại câu sai** & Bôi đen từ vựng đẩy 1-click vào **Anki**. | [**👉 Cài đặt (Raw Link)**](https://raw.githubusercontent.com/GiapKun/study4-audio-helper/main/scripts/reading-part5-helper/study4-toeic-reading.user.js) |
+| **1. Audio Loop & Dictation Helper** (`v2.0.1`) | [`scripts/audio-loop-dictation`](./scripts/audio-loop-dictation) | Tự động lặp lại câu nghe (Loop vô hạn), Nghe thụ động tự chuyển câu (Auto-Next), Lặp đoạn A-B, Phím tắt tua nhanh & Khung luyện chép chính tả (Dictation) chấm điểm tự động. | [**👉 Cài đặt (Raw Link)**](https://raw.githubusercontent.com/GiapKun/study4-audio-helper/main/scripts/audio-loop-dictation/study4-toeic-audio.user.js) |
+| **2. Reading & Part 5 Helper** (`v1.1.0`) | [`scripts/reading-part5-helper`](./scripts/reading-part5-helper) | Luyện tốc độ Part 5 (Đồng hồ cảnh báo 20s–30s/câu + Phím tắt `A/B/C/D` chọn đáp án tự qua câu), Lọc câu sai, Chế độ **Che đáp án để làm lại câu sai** & Bôi đen từ vựng đẩy 1-click vào **Anki**. | [**👉 Cài đặt (Raw Link)**](https://raw.githubusercontent.com/GiapKun/study4-audio-helper/main/scripts/reading-part5-helper/study4-toeic-reading.user.js) |
 
 ---
 
@@ -44,6 +44,7 @@ Dự án được thiết kế theo kiến trúc **modular** (mỗi script nằm
 - **🙈 Chế độ "Che đáp án để làm lại" (Active Recall / Blind Retry):**
   - Ngay trên trang *Xem đáp án / Giải chi tiết*, bấm **`🙈 Che đáp án (Làm lại)`** để ẩn toàn bộ đáp án đúng và lời giải thích.
   - Kết hợp với bộ lọc **`❌ Chỉ hiện câu Sai / Bỏ trống`** để tự chọn lại đáp án các câu sai: chọn đúng sẽ báo xanh và bung lời giải ra ngay; chọn sai sẽ nhắc thử lại!
+- **📊 Sổ lỗi & Thống kê (`v1.1`):** Mở trang *Xem đáp án* là câu đúng/sai tự được lưu vào Sổ lỗi (localStorage), kèm thời gian làm từng câu nếu bạn làm bằng Reading Helper. Bấm **`📊 Sổ lỗi`** để xem % đúng Part 5/6 so với mục tiêu 90%, biểu đồ theo từng lần làm, dạng câu hay sai nhất, danh sách câu sai có lọc và nút xuất/nhập JSON backup.
 - **🃏 Bôi đen Từ vựng / Collocation $\rightarrow$ Lưu 1-Click vào Anki:**
   - Bôi đen bất kỳ từ/cụm từ nào trong câu hỏi hoặc lời giải thích $\rightarrow$ bấm nút **`🃏 +Anki / Note`** hiện ngay cạnh con trỏ chuột.
   - Tự động trích xuất nguyên câu hỏi làm ngữ cảnh ví dụ (in đậm từ vựng) và đẩy thẳng vào phần mềm **Anki** (qua AnkiConnect) hoặc copy TSV vào Clipboard.
@@ -52,6 +53,7 @@ Dự án được thiết kế theo kiến trúc **modular** (mỗi script nằm
 | :--- | :--- |
 | `A / B / C / D` hoặc `1 / 2 / 3 / 4` | Chọn đáp án tương ứng của câu đang đứng (& tự qua câu kế tiếp) |
 | `J` / `K` | Chuyển nhanh xuống câu tiếp theo (`J`) / lên câu trước (`K`) |
+| `Shift + 1…9` *(trang Xem đáp án)* | Gắn dạng câu: Từ loại, Thì, Giới từ, Liên từ, Đại từ, So sánh, Mệnh đề quan hệ, Từ vựng, Khác |
 | `Ctrl + Enter` *(trong popup Anki)* | Lưu nhanh thẻ từ vựng vào Anki |
 
 ---

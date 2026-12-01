@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Study4 TOEIC Audio Loop & Dictation Helper (Ultra-Light)
 // @namespace    https://github.com/GiapKun/study4-audio-helper
-// @version      2.0.0
+// @version      2.0.1
 // @description  Siêu nhẹ (0% lag): Loop vô hạn, Nghe thụ động tự chuyển câu, Lặp đoạn A-B, Phím tắt và Chép chính tả trên Study4.
 // @author       GiapKun
 // @match        https://study4.com/tests/*
@@ -13,31 +13,35 @@
 // ==/UserScript==
 
 (function () {
-    'use strict';
+  "use strict";
 
-    // Nếu đã chạy bản cũ hoặc bản hiện tại thì dọn dẹp trước khi khởi tạo lại
-    if (window.__s4AudioHelperCleanup) {
-        try { window.__s4AudioHelperCleanup(); } catch (e) {}
-    }
+  // Nếu đã chạy bản cũ hoặc bản hiện tại thì dọn dẹp trước khi khởi tạo lại
+  if (window.__s4AudioHelperCleanup) {
+    try {
+      window.__s4AudioHelperCleanup();
+    } catch (e) {}
+  }
 
-    const CONFIG = {
-        seekStep: 2.5,       // Tua 2.5 giây mỗi lần bấm phím tắt
-        pauseDelayMs: 1000,  // Nghỉ 1 giây giữa các lần lặp / chuyển câu
-        mode: 'loop',        // 'off' (Tắt) | 'loop' (Lặp vô hạn câu đang phát) | 'autonext' (Tự qua câu tiếp theo)
-        repeatTarget: 1,     // Số lần lặp mỗi câu trước khi qua câu mới (khi chọn 'autonext')
-        speed: 1.0,
-        pointA: null,
-        pointB: null,
-    };
+  const CONFIG = {
+    seekStep: 2.5, // Tua 2.5 giây mỗi lần bấm phím tắt
+    pauseDelayMs: 1000, // Nghỉ 1 giây giữa các lần lặp / chuyển câu
+    mode: "loop", // 'off' (Tắt) | 'loop' (Lặp vô hạn câu đang phát) | 'autonext' (Tự qua câu tiếp theo)
+    repeatTarget: 1, // Số lần lặp mỗi câu trước khi qua câu mới (khi chọn 'autonext')
+    speed: 1.0,
+    pointA: null,
+    pointB: null,
+  };
 
-    let activeAudio = null;
-    let repeatCount = 0;
-    let delayTimer = null;
+  const AUDIO_SELECTOR = "audio.post-audio-item, .plyr--audio audio";
 
-    // ==================== 1. CSS GỌN NHẸ ====================
-    const styleEl = document.createElement('style');
-    styleEl.id = 's4-audio-helper-styles';
-    styleEl.textContent = `
+  let activeAudio = null;
+  let repeatCount = 0;
+  let delayTimer = null;
+
+  // ==================== 1. CSS GỌN NHẸ ====================
+  const styleEl = document.createElement("style");
+  styleEl.id = "s4-audio-helper-styles";
+  styleEl.textContent = `
         #s4-dock-bar {
             background: #f0f7ff;
             border: 1.5px solid #3b82f6;
@@ -139,12 +143,12 @@
             font-size: 11px;
         }
     `;
-    document.head.appendChild(styleEl);
+  document.head.appendChild(styleEl);
 
-    // ==================== 2. THANH CÔNG CỤ DUY NHẤT (DOCK BAR) ====================
-    const dockBar = document.createElement('div');
-    dockBar.id = 's4-dock-bar';
-    dockBar.innerHTML = `
+  // ==================== 2. THANH CÔNG CỤ DUY NHẤT (DOCK BAR) ====================
+  const dockBar = document.createElement("div");
+  dockBar.id = "s4-dock-bar";
+  dockBar.innerHTML = `
         <div class="s4-row">
             <button type="button" class="s4-btn" data-act="replay" title="Phát lại từ đầu câu (Alt + R)">🔄 Nghe lại</button>
             <button type="button" class="s4-btn" data-act="back" title="Tua lùi 2.5s (Alt + ←)">⏪ -2.5s</button>
@@ -197,289 +201,354 @@
         </div>
     `;
 
-    const modeSelect = dockBar.querySelector('[data-act="mode"]');
-    const repeatSelect = dockBar.querySelector('[data-act="repeat-target"]');
-    const speedSelect = dockBar.querySelector('[data-act="speed"]');
-    const btnSetA = dockBar.querySelector('[data-act="set-a"]');
-    const btnSetB = dockBar.querySelector('[data-act="set-b"]');
-    const btnClearAB = dockBar.querySelector('[data-act="clear-ab"]');
-    const txtA = dockBar.querySelector('[data-role="txt-a"]');
-    const txtB = dockBar.querySelector('[data-role="txt-b"]');
-    const dictBox = dockBar.querySelector('[data-role="dict-box"]');
-    const dictInput = dockBar.querySelector('[data-role="dict-input"]');
-    const diffOut = dockBar.querySelector('[data-role="diff-out"]');
+  const modeSelect = dockBar.querySelector('[data-act="mode"]');
+  const repeatSelect = dockBar.querySelector('[data-act="repeat-target"]');
+  const speedSelect = dockBar.querySelector('[data-act="speed"]');
+  const btnSetA = dockBar.querySelector('[data-act="set-a"]');
+  const btnSetB = dockBar.querySelector('[data-act="set-b"]');
+  const btnClearAB = dockBar.querySelector('[data-act="clear-ab"]');
+  const txtA = dockBar.querySelector('[data-role="txt-a"]');
+  const txtB = dockBar.querySelector('[data-role="txt-b"]');
+  const dictBox = dockBar.querySelector('[data-role="dict-box"]');
+  const dictInput = dockBar.querySelector('[data-role="dict-input"]');
+  const diffOut = dockBar.querySelector('[data-role="diff-out"]');
 
-    const fmtTime = (sec) => {
-        if (sec === null || isNaN(sec)) return '--:--';
-        const m = Math.floor(sec / 60);
-        const s = Math.floor(sec % 60);
-        const ms = Math.floor((sec % 1) * 10);
-        return `${m}:${String(s).padStart(2, '0')}.${ms}`;
-    };
+  const fmtTime = (sec) => {
+    if (sec === null || isNaN(sec)) return "--:--";
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    const ms = Math.floor((sec % 1) * 10);
+    return `${m}:${String(s).padStart(2, "0")}.${ms}`;
+  };
 
-    const syncUI = () => {
-        modeSelect.value = CONFIG.mode;
-        repeatSelect.style.display = CONFIG.mode === 'autonext' ? 'inline-block' : 'none';
-        txtA.textContent = CONFIG.pointA !== null ? fmtTime(CONFIG.pointA) : 'Điểm A';
-        txtB.textContent = CONFIG.pointB !== null ? fmtTime(CONFIG.pointB) : 'Điểm B';
-        btnSetA.classList.toggle('is-warn', CONFIG.pointA !== null);
-        btnSetB.classList.toggle('is-warn', CONFIG.pointB !== null);
-        btnClearAB.style.display = (CONFIG.pointA !== null || CONFIG.pointB !== null) ? 'inline-flex' : 'none';
-    };
+  const syncUI = () => {
+    modeSelect.value = CONFIG.mode;
+    repeatSelect.style.display =
+      CONFIG.mode === "autonext" ? "inline-block" : "none";
+    txtA.textContent =
+      CONFIG.pointA !== null ? fmtTime(CONFIG.pointA) : "Điểm A";
+    txtB.textContent =
+      CONFIG.pointB !== null ? fmtTime(CONFIG.pointB) : "Điểm B";
+    btnSetA.classList.toggle("is-warn", CONFIG.pointA !== null);
+    btnSetB.classList.toggle("is-warn", CONFIG.pointB !== null);
+    btnClearAB.style.display =
+      CONFIG.pointA !== null || CONFIG.pointB !== null ? "inline-flex" : "none";
+  };
 
-    // Gắn thanh công cụ ngay bên dưới Audio đang thao tác
-    const dockToAudio = (audioEl) => {
-        if (!audioEl || audioEl.closest('.jq-audio-player')) return;
-        if (activeAudio !== audioEl) {
-            clearTimeout(delayTimer);
-            activeAudio = audioEl;
-            repeatCount = 0;
-            CONFIG.pointA = null;
-            CONFIG.pointB = null;
-            audioEl.playbackRate = CONFIG.speed;
-            diffOut.classList.remove('is-visible');
-            syncUI();
-        }
-        const host = audioEl.closest('.plyr--audio') || audioEl;
-        if (host.nextElementSibling !== dockBar) {
-            host.insertAdjacentElement('afterend', dockBar);
-        }
-    };
+  // Gắn thanh công cụ ngay bên dưới Audio đang thao tác
+  const dockToAudio = (audioEl) => {
+    if (!audioEl || audioEl.closest(".jq-audio-player")) return;
+    if (activeAudio !== audioEl) {
+      clearTimeout(delayTimer);
+      activeAudio = audioEl;
+      repeatCount = 0;
+      CONFIG.pointA = null;
+      CONFIG.pointB = null;
+      audioEl.playbackRate = CONFIG.speed;
+      diffOut.classList.remove("is-visible");
+      syncUI();
+    }
+    const host = audioEl.closest(".plyr--audio") || audioEl;
+    if (host.nextElementSibling !== dockBar) {
+      host.insertAdjacentElement("afterend", dockBar);
+    }
+  };
 
-    // ==================== 3. SO KHỚP CHÉP CHÍNH TẢ ====================
-    const getTranscriptForCurrent = () => {
-        if (!activeAudio) return '';
-        const box = activeAudio.closest('.question-item-wrapper, .question-wrapper, .context-wrapper, .test-questions-wrapper, .modal-body, .card-body')
-            || activeAudio.parentElement?.parentElement?.parentElement;
-        if (!box) return '';
-        const blocks = box.querySelectorAll('.collapse, .context-transcript, .question-explanation-wrapper');
-        return Array.from(blocks).map(el => el.innerText.trim()).filter(Boolean).join('\n');
-    };
+  // [FIX] Plyr gỡ thuộc tính `controls` khỏi <audio> => trình duyệt ẩn (display:none) thẻ <audio>
+  // => `audio.offsetParent === null`. Phải kiểm tra hiển thị trên khung player (host), không phải trên thẻ <audio>.
+  const isAudioVisible = (a) => {
+    const host = a.closest(".plyr--audio") || a;
+    return host.getClientRects().length > 0;
+  };
 
-    const checkDictation = () => {
-        const raw = getTranscriptForCurrent();
-        const norm = (w) => w.toLowerCase().replace(/[^a-z0-9']/g, '');
-        const uWords = dictInput.value.trim().split(/\s+/).filter(Boolean);
-        const rWords = raw.trim().split(/\s+/).filter(Boolean);
+  const getVisibleAudios = () =>
+    Array.from(document.querySelectorAll(AUDIO_SELECTOR)).filter(
+      (a) => !a.closest(".jq-audio-player") && isAudioVisible(a),
+    );
 
-        diffOut.classList.add('is-visible');
-        if (rWords.length === 0) {
-            diffOut.innerHTML = `<span style="color:#d97706">Hãy bấm mở "Hiện Transcript / Giải thích" của câu này trên trang trước để công cụ lấy văn bản gốc đối chiếu nhé!</span>`;
-            return;
-        }
+  const replayCurrent = (startPos) => {
+    if (!activeAudio) return;
+    activeAudio.currentTime = startPos;
+    activeAudio.play().catch(() => {});
+  };
 
-        const m = uWords.length, n = rWords.length;
-        const dp = Array.from({ length: m + 1 }, () => new Int32Array(n + 1));
-        for (let i = 1; i <= m; i++) {
-            const uw = norm(uWords[i - 1]);
-            for (let j = 1; j <= n; j++) {
-                dp[i][j] = (uw && uw === norm(rWords[j - 1])) ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
-            }
-        }
+  // ==================== 3. SO KHỚP CHÉP CHÍNH TẢ ====================
+  const getTranscriptForCurrent = () => {
+    if (!activeAudio) return "";
+    const box =
+      activeAudio.closest(
+        ".question-item-wrapper, .question-wrapper, .context-wrapper, .test-questions-wrapper, .modal-body, .card-body",
+      ) || activeAudio.parentElement?.parentElement?.parentElement;
+    if (!box) return "";
+    const blocks = box.querySelectorAll(
+      ".collapse, .context-transcript, .question-explanation-wrapper",
+    );
+    return Array.from(blocks)
+      .map((el) => el.innerText.trim())
+      .filter(Boolean)
+      .join("\n");
+  };
 
-        let i = m, j = n, ok = 0;
-        const out = [];
-        while (i > 0 || j > 0) {
-            const uw = i > 0 ? norm(uWords[i - 1]) : '';
-            const rw = j > 0 ? norm(rWords[j - 1]) : '';
-            if (i > 0 && j > 0 && uw && uw === rw) {
-                out.unshift(`<span class="s4-ok">${rWords[j - 1]}</span>`);
-                ok++; i--; j--;
-            } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
-                out.unshift(`<span class="s4-miss">${rWords[j - 1]}</span>`);
-                j--;
-            } else {
-                out.unshift(`<span class="s4-wrong">${uWords[i - 1]}</span>`);
-                i--;
-            }
-        }
-        const pct = Math.round((ok / n) * 100);
-        diffOut.innerHTML = `<div style="margin-bottom:4px;font-weight:600;">🎯 Đúng: <span style="color:${pct >= 80 ? '#15803d' : '#d97706'}">${pct}%</span> (${ok}/${n} từ)</div><div>${out.join(' ')}</div>`;
-    };
+  const checkDictation = () => {
+    const raw = getTranscriptForCurrent();
+    const norm = (w) => w.toLowerCase().replace(/[^a-z0-9']/g, "");
+    const uWords = dictInput.value.trim().split(/\s+/).filter(Boolean);
+    const rWords = raw.trim().split(/\s+/).filter(Boolean);
 
-    // ==================== 4. XỬ LÝ SỰ KIỆN NÚT BẤM & AUDIO ====================
-    dockBar.addEventListener('click', (e) => {
-        const btn = e.target.closest('button[data-act]');
-        if (!btn || !activeAudio) return;
-        const act = btn.getAttribute('data-act');
+    diffOut.classList.add("is-visible");
+    if (rWords.length === 0) {
+      diffOut.innerHTML = `<span style="color:#d97706">Hãy bấm mở "Hiện Transcript / Giải thích" của câu này trên trang trước để công cụ lấy văn bản gốc đối chiếu nhé!</span>`;
+      return;
+    }
 
-        if (act === 'replay') {
-            clearTimeout(delayTimer);
-            activeAudio.currentTime = CONFIG.pointA !== null ? CONFIG.pointA : 0;
-            activeAudio.play();
-        } else if (act === 'back') {
-            activeAudio.currentTime = Math.max(0, activeAudio.currentTime - CONFIG.seekStep);
-        } else if (act === 'fwd') {
-            activeAudio.currentTime = Math.min(activeAudio.duration || 9999, activeAudio.currentTime + CONFIG.seekStep);
-        } else if (act === 'set-a') {
-            CONFIG.pointA = activeAudio.currentTime;
-            if (CONFIG.pointB !== null && CONFIG.pointB <= CONFIG.pointA) CONFIG.pointB = null;
-            syncUI();
-        } else if (act === 'set-b') {
-            if (CONFIG.pointA === null) CONFIG.pointA = 0;
-            if (activeAudio.currentTime > CONFIG.pointA) {
-                CONFIG.pointB = activeAudio.currentTime;
-                CONFIG.mode = 'loop';
-            }
-            syncUI();
-        } else if (act === 'clear-ab') {
-            CONFIG.pointA = null;
-            CONFIG.pointB = null;
-            syncUI();
-        } else if (act === 'dictation') {
-            dictBox.classList.toggle('is-open');
-            btn.classList.toggle('is-active', dictBox.classList.contains('is-open'));
-            if (dictBox.classList.contains('is-open')) dictInput.focus();
-        } else if (act === 'blur-transcript') {
-            const box = activeAudio.closest('.question-item-wrapper, .question-wrapper, .context-wrapper, .card-body') || activeAudio.parentElement?.parentElement;
-            if (box) {
-                box.querySelectorAll('.collapse, .context-transcript, .question-explanation-wrapper')
-                    .forEach(el => el.classList.toggle('s4-blur-target'));
-            }
-        } else if (act === 'check-dict') {
-            checkDictation();
-        }
-    });
+    const m = uWords.length,
+      n = rWords.length;
+    const dp = Array.from({ length: m + 1 }, () => new Int32Array(n + 1));
+    for (let i = 1; i <= m; i++) {
+      const uw = norm(uWords[i - 1]);
+      for (let j = 1; j <= n; j++) {
+        dp[i][j] =
+          uw && uw === norm(rWords[j - 1])
+            ? dp[i - 1][j - 1] + 1
+            : Math.max(dp[i - 1][j], dp[i][j - 1]);
+      }
+    }
 
-    modeSelect.addEventListener('change', () => {
-        CONFIG.mode = modeSelect.value;
+    let i = m,
+      j = n,
+      ok = 0;
+    const out = [];
+    while (i > 0 || j > 0) {
+      const uw = i > 0 ? norm(uWords[i - 1]) : "";
+      const rw = j > 0 ? norm(rWords[j - 1]) : "";
+      if (i > 0 && j > 0 && uw && uw === rw) {
+        out.unshift(`<span class="s4-ok">${rWords[j - 1]}</span>`);
+        ok++;
+        i--;
+        j--;
+      } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
+        out.unshift(`<span class="s4-miss">${rWords[j - 1]}</span>`);
+        j--;
+      } else {
+        out.unshift(`<span class="s4-wrong">${uWords[i - 1]}</span>`);
+        i--;
+      }
+    }
+    const pct = Math.round((ok / n) * 100);
+    diffOut.innerHTML = `<div style="margin-bottom:4px;font-weight:600;">🎯 Đúng: <span style="color:${pct >= 80 ? "#15803d" : "#d97706"}">${pct}%</span> (${ok}/${n} từ)</div><div>${out.join(" ")}</div>`;
+  };
+
+  // ==================== 4. XỬ LÝ SỰ KIỆN NÚT BẤM & AUDIO ====================
+  dockBar.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-act]");
+    if (!btn || !activeAudio) return;
+    const act = btn.getAttribute("data-act");
+
+    if (act === "replay") {
+      clearTimeout(delayTimer);
+      replayCurrent(CONFIG.pointA !== null ? CONFIG.pointA : 0);
+    } else if (act === "back") {
+      activeAudio.currentTime = Math.max(
+        0,
+        activeAudio.currentTime - CONFIG.seekStep,
+      );
+    } else if (act === "fwd") {
+      activeAudio.currentTime = Math.min(
+        activeAudio.duration || 9999,
+        activeAudio.currentTime + CONFIG.seekStep,
+      );
+    } else if (act === "set-a") {
+      CONFIG.pointA = activeAudio.currentTime;
+      if (CONFIG.pointB !== null && CONFIG.pointB <= CONFIG.pointA)
+        CONFIG.pointB = null;
+      syncUI();
+    } else if (act === "set-b") {
+      if (CONFIG.pointA === null) CONFIG.pointA = 0;
+      if (activeAudio.currentTime > CONFIG.pointA) {
+        CONFIG.pointB = activeAudio.currentTime;
+        CONFIG.mode = "loop";
+      }
+      syncUI();
+    } else if (act === "clear-ab") {
+      CONFIG.pointA = null;
+      CONFIG.pointB = null;
+      syncUI();
+    } else if (act === "dictation") {
+      dictBox.classList.toggle("is-open");
+      btn.classList.toggle("is-active", dictBox.classList.contains("is-open"));
+      if (dictBox.classList.contains("is-open")) dictInput.focus();
+    } else if (act === "blur-transcript") {
+      const box =
+        activeAudio.closest(
+          ".question-item-wrapper, .question-wrapper, .context-wrapper, .card-body",
+        ) || activeAudio.parentElement?.parentElement;
+      if (box) {
+        box
+          .querySelectorAll(
+            ".collapse, .context-transcript, .question-explanation-wrapper",
+          )
+          .forEach((el) => el.classList.toggle("s4-blur-target"));
+      }
+    } else if (act === "check-dict") {
+      checkDictation();
+    }
+  });
+
+  modeSelect.addEventListener("change", () => {
+    CONFIG.mode = modeSelect.value;
+    repeatCount = 0;
+    clearTimeout(delayTimer);
+    syncUI();
+  });
+
+  repeatSelect.addEventListener("change", () => {
+    CONFIG.repeatTarget = parseInt(repeatSelect.value, 10) || 1;
+    repeatCount = 0;
+  });
+
+  speedSelect.addEventListener("change", () => {
+    CONFIG.speed = parseFloat(speedSelect.value) || 1.0;
+    if (activeAudio) activeAudio.playbackRate = CONFIG.speed;
+  });
+
+  dictInput.addEventListener("keydown", (e) => {
+    if (!activeAudio) return;
+    if (e.key === "Tab") {
+      e.preventDefault();
+      if (activeAudio.paused) activeAudio.play();
+      else activeAudio.pause();
+    } else if (e.ctrlKey && e.key === "Enter") {
+      e.preventDefault();
+      checkDictation();
+    }
+  });
+
+  // Bắt sự kiện Audio toàn trang bằng Event Capture (0% lag, không cần quét DOM liên tục)
+  const onDocPlay = (e) => {
+    if (e.target && e.target.tagName === "AUDIO") {
+      // [FIX] Người dùng tự bấm play trong lúc đang chờ => huỷ lịch tự chuyển/lặp đang treo
+      clearTimeout(delayTimer);
+      dockToAudio(e.target);
+    }
+  };
+
+  const onDocTimeUpdate = (e) => {
+    if (
+      e.target === activeAudio &&
+      CONFIG.pointB !== null &&
+      activeAudio.currentTime >= CONFIG.pointB
+    ) {
+      activeAudio.currentTime = CONFIG.pointA !== null ? CONFIG.pointA : 0;
+      if (CONFIG.mode === "off") activeAudio.pause();
+    }
+  };
+
+  const onDocEnded = (e) => {
+    if (e.target !== activeAudio) return;
+    const startPos = CONFIG.pointA !== null ? CONFIG.pointA : 0;
+    clearTimeout(delayTimer);
+
+    if (CONFIG.mode === "loop") {
+      delayTimer = setTimeout(
+        () => replayCurrent(startPos),
+        CONFIG.pauseDelayMs,
+      );
+    } else if (CONFIG.mode === "autonext") {
+      repeatCount++;
+      if (repeatCount < CONFIG.repeatTarget) {
+        delayTimer = setTimeout(
+          () => replayCurrent(startPos),
+          CONFIG.pauseDelayMs,
+        );
+      } else {
         repeatCount = 0;
-        syncUI();
-    });
-
-    repeatSelect.addEventListener('change', () => {
-        CONFIG.repeatTarget = parseInt(repeatSelect.value, 10) || 1;
-        repeatCount = 0;
-    });
-
-    speedSelect.addEventListener('change', () => {
-        CONFIG.speed = parseFloat(speedSelect.value) || 1.0;
-        if (activeAudio) activeAudio.playbackRate = CONFIG.speed;
-    });
-
-    dictInput.addEventListener('keydown', (e) => {
-        if (!activeAudio) return;
-        if (e.key === 'Tab') {
-            e.preventDefault();
-            if (activeAudio.paused) activeAudio.play();
-            else activeAudio.pause();
-        } else if (e.ctrlKey && e.key === 'Enter') {
-            e.preventDefault();
-            checkDictation();
+        const allAudios = getVisibleAudios();
+        const idx = allAudios.indexOf(activeAudio);
+        if (idx !== -1 && idx + 1 < allAudios.length) {
+          const nextAudio = allAudios[idx + 1];
+          delayTimer = setTimeout(() => {
+            if (CONFIG.mode !== "autonext") return; // người dùng đã đổi chế độ trong lúc chờ
+            dockToAudio(nextAudio);
+            const host = nextAudio.closest(".plyr--audio") || nextAudio;
+            host.scrollIntoView({ behavior: "smooth", block: "center" });
+            nextAudio.currentTime = 0;
+            nextAudio.play().catch(() => {});
+          }, CONFIG.pauseDelayMs);
         }
-    });
+      }
+    }
+  };
 
-    // Bắt sự kiện Audio toàn trang bằng Event Capture (0% lag, không cần quét DOM liên tục)
-    const onDocPlay = (e) => {
-        if (e.target && e.target.tagName === 'AUDIO') {
-            dockToAudio(e.target);
-        }
-    };
+  // Khi người dùng click vào bất kỳ khung player nào thì gắn thanh công cụ vào đó luôn
+  const onDocClick = (e) => {
+    const plyr = e.target.closest?.(".plyr--audio");
+    if (plyr) {
+      const aud = plyr.querySelector("audio");
+      if (aud) dockToAudio(aud);
+    }
+  };
 
-    const onDocTimeUpdate = (e) => {
-        if (e.target === activeAudio && CONFIG.pointB !== null && activeAudio.currentTime >= CONFIG.pointB) {
-            activeAudio.currentTime = CONFIG.pointA !== null ? CONFIG.pointA : 0;
-            if (CONFIG.mode === 'off') activeAudio.pause();
-        }
-    };
+  // Phím tắt Alt toàn trang
+  const onDocKeyDown = (e) => {
+    if (!e.altKey || !activeAudio) return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (activeAudio.paused) activeAudio.play();
+      else activeAudio.pause();
+    } else if (e.code === "KeyR") {
+      e.preventDefault();
+      clearTimeout(delayTimer);
+      replayCurrent(CONFIG.pointA !== null ? CONFIG.pointA : 0);
+    } else if (e.code === "ArrowLeft") {
+      e.preventDefault();
+      activeAudio.currentTime = Math.max(
+        0,
+        activeAudio.currentTime - CONFIG.seekStep,
+      );
+    } else if (e.code === "ArrowRight") {
+      e.preventDefault();
+      activeAudio.currentTime = Math.min(
+        activeAudio.duration || 9999,
+        activeAudio.currentTime + CONFIG.seekStep,
+      );
+    } else if (e.code === "KeyL") {
+      e.preventDefault();
+      CONFIG.mode = CONFIG.mode === "loop" ? "off" : "loop";
+      repeatCount = 0;
+      clearTimeout(delayTimer);
+      syncUI();
+    } else if (e.code === "BracketLeft") {
+      e.preventDefault();
+      dockBar.querySelector('[data-act="set-a"]').click();
+    } else if (e.code === "BracketRight") {
+      e.preventDefault();
+      dockBar.querySelector('[data-act="set-b"]').click();
+    }
+  };
 
-    const onDocEnded = (e) => {
-        if (e.target !== activeAudio) return;
-        const startPos = CONFIG.pointA !== null ? CONFIG.pointA : 0;
+  document.addEventListener("play", onDocPlay, true);
+  document.addEventListener("timeupdate", onDocTimeUpdate, true);
+  document.addEventListener("ended", onDocEnded, true);
+  document.addEventListener("click", onDocClick, true);
+  window.addEventListener("keydown", onDocKeyDown);
 
-        if (CONFIG.mode === 'loop') {
-            delayTimer = setTimeout(() => {
-                if (!activeAudio) return;
-                activeAudio.currentTime = startPos;
-                activeAudio.play().catch(() => {});
-            }, CONFIG.pauseDelayMs);
-        } else if (CONFIG.mode === 'autonext') {
-            repeatCount++;
-            if (repeatCount < CONFIG.repeatTarget) {
-                delayTimer = setTimeout(() => {
-                    if (!activeAudio) return;
-                    activeAudio.currentTime = startPos;
-                    activeAudio.play().catch(() => {});
-                }, CONFIG.pauseDelayMs);
-            } else {
-                repeatCount = 0;
-                const allAudios = Array.from(document.querySelectorAll('audio.post-audio-item, .plyr--audio audio'))
-                    .filter(a => !a.closest('.jq-audio-player') && a.offsetParent !== null);
-                const idx = allAudios.indexOf(activeAudio);
-                if (idx !== -1 && idx + 1 < allAudios.length) {
-                    const nextAudio = allAudios[idx + 1];
-                    delayTimer = setTimeout(() => {
-                        dockToAudio(nextAudio);
-                        const host = nextAudio.closest('.plyr--audio') || nextAudio;
-                        host.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        nextAudio.currentTime = 0;
-                        nextAudio.play().catch(() => {});
-                    }, CONFIG.pauseDelayMs);
-                }
-            }
-        }
-    };
+  // Gắn mặc định vào audio đầu tiên đang hiển thị trên màn hình
+  const firstAudio = getVisibleAudios()[0];
+  if (firstAudio) dockToAudio(firstAudio);
 
-    // Khi người dùng click vào bất kỳ khung player nào thì gắn thanh công cụ vào đó luôn
-    const onDocClick = (e) => {
-        const plyr = e.target.closest?.('.plyr--audio');
-        if (plyr) {
-            const aud = plyr.querySelector('audio');
-            if (aud) dockToAudio(aud);
-        }
-    };
+  // Hàm dọn dẹp nếu chạy lại script
+  window.__s4AudioHelperCleanup = () => {
+    clearTimeout(delayTimer);
+    document.removeEventListener("play", onDocPlay, true);
+    document.removeEventListener("timeupdate", onDocTimeUpdate, true);
+    document.removeEventListener("ended", onDocEnded, true);
+    document.removeEventListener("click", onDocClick, true);
+    window.removeEventListener("keydown", onDocKeyDown);
+    dockBar.remove();
+    styleEl.remove();
+  };
 
-    // Phím tắt Alt toàn trang
-    const onDocKeyDown = (e) => {
-        if (!e.altKey || !activeAudio) return;
-        if (e.code === 'Space') {
-            e.preventDefault();
-            if (activeAudio.paused) activeAudio.play();
-            else activeAudio.pause();
-        } else if (e.code === 'KeyR') {
-            e.preventDefault();
-            activeAudio.currentTime = CONFIG.pointA !== null ? CONFIG.pointA : 0;
-            activeAudio.play();
-        } else if (e.code === 'ArrowLeft') {
-            e.preventDefault();
-            activeAudio.currentTime = Math.max(0, activeAudio.currentTime - CONFIG.seekStep);
-        } else if (e.code === 'ArrowRight') {
-            e.preventDefault();
-            activeAudio.currentTime = Math.min(activeAudio.duration || 9999, activeAudio.currentTime + CONFIG.seekStep);
-        } else if (e.code === 'KeyL') {
-            e.preventDefault();
-            CONFIG.mode = CONFIG.mode === 'loop' ? 'off' : 'loop';
-            syncUI();
-        } else if (e.code === 'BracketLeft') {
-            e.preventDefault();
-            dockBar.querySelector('[data-act="set-a"]').click();
-        } else if (e.code === 'BracketRight') {
-            e.preventDefault();
-            dockBar.querySelector('[data-act="set-b"]').click();
-        }
-    };
-
-    document.addEventListener('play', onDocPlay, true);
-    document.addEventListener('timeupdate', onDocTimeUpdate, true);
-    document.addEventListener('ended', onDocEnded, true);
-    document.addEventListener('click', onDocClick, true);
-    window.addEventListener('keydown', onDocKeyDown);
-
-    // Gắn mặc định vào audio đầu tiên đang hiển thị trên màn hình
-    const firstAudio = document.querySelector('audio.post-audio-item, .plyr--audio audio');
-    if (firstAudio) dockToAudio(firstAudio);
-
-    // Hàm dọn dẹp nếu chạy lại script
-    window.__s4AudioHelperCleanup = () => {
-        clearTimeout(delayTimer);
-        document.removeEventListener('play', onDocPlay, true);
-        document.removeEventListener('timeupdate', onDocTimeUpdate, true);
-        document.removeEventListener('ended', onDocEnded, true);
-        document.removeEventListener('click', onDocClick, true);
-        window.removeEventListener('keydown', onDocKeyDown);
-        dockBar.remove();
-        styleEl.remove();
-    };
-
-    console.log('✅ [Study4 Audio Helper v2.0 Ultra-Light] Đã kích hoạt! Bấm Play ở bất kỳ câu nào để dùng.');
+  console.log(
+    "✅ [Study4 Audio Helper v2.0.1 Ultra-Light] Đã kích hoạt! Bấm Play ở bất kỳ câu nào để dùng.",
+  );
 })();
