@@ -11,7 +11,7 @@ Dự án được thiết kế theo kiến trúc **modular** (mỗi script nằm
 | Tên Script | Thư mục | Mô tả | Cài đặt nhanh (Tampermonkey) |
 | :--- | :--- | :--- | :--- |
 | **1. Audio Loop & Dictation Helper** (`v2.0.1`) | [`scripts/audio-loop-dictation`](./scripts/audio-loop-dictation) | Tự động lặp lại câu nghe (Loop vô hạn), Nghe thụ động tự chuyển câu (Auto-Next), Lặp đoạn A-B, Phím tắt tua nhanh & Khung luyện chép chính tả (Dictation) chấm điểm tự động. | [**👉 Cài đặt (Raw Link)**](https://raw.githubusercontent.com/GiapKun/study4-audio-helper/main/scripts/audio-loop-dictation/study4-toeic-audio.user.js) |
-| **2. Reading & Part 5 Helper** (`v1.1.0`) | [`scripts/reading-part5-helper`](./scripts/reading-part5-helper) | Luyện tốc độ Part 5 (Đồng hồ cảnh báo 20s–30s/câu + Phím tắt `A/B/C/D` chọn đáp án tự qua câu), Lọc câu sai, Chế độ **Che đáp án để làm lại câu sai** & Bôi đen từ vựng đẩy 1-click vào **Anki**. | [**👉 Cài đặt (Raw Link)**](https://raw.githubusercontent.com/GiapKun/study4-audio-helper/main/scripts/reading-part5-helper/study4-toeic-reading.user.js) |
+| **2. Reading & Part 5 Helper** (`v1.2.0`) | [`scripts/reading-part5-helper`](./scripts/reading-part5-helper) | Luyện tốc độ Part 5 (Đồng hồ cảnh báo 20s–30s/câu + Phím tắt `A/B/C/D` chọn đáp án tự qua câu), Lọc câu sai, Chế độ **Che đáp án để làm lại câu sai** & Bôi đen từ vựng đẩy 1-click vào **Anki**. | [**👉 Cài đặt (Raw Link)**](https://raw.githubusercontent.com/GiapKun/study4-audio-helper/main/scripts/reading-part5-helper/study4-toeic-reading.user.js) |
 
 ---
 
@@ -48,6 +48,7 @@ Dự án được thiết kế theo kiến trúc **modular** (mỗi script nằm
 - **🃏 Bôi đen Từ vựng / Collocation $\rightarrow$ Lưu 1-Click vào Anki:**
   - Bôi đen bất kỳ từ/cụm từ nào trong câu hỏi hoặc lời giải thích $\rightarrow$ bấm nút **`🃏 +Anki / Note`** hiện ngay cạnh con trỏ chuột.
   - Tự động trích xuất nguyên câu hỏi làm ngữ cảnh ví dụ (in đậm từ vựng) và đẩy thẳng vào phần mềm **Anki** (qua AnkiConnect) hoặc copy TSV vào Clipboard.
+  - **☁️ Tự đồng bộ AnkiWeb (`v1.2`):** Lưu thẻ xong là script tự gọi Sync, chỉ cần bấm Sync trên điện thoại để nhận thẻ mới. Cần đăng nhập AnkiWeb một lần trong Anki trên máy tính.
 
 | Phím tắt (Reading) | Chức năng |
 | :--- | :--- |

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Study4 TOEIC Reading & Part 5 Helper (Speed Drill, Retry & Anki)
 // @namespace    https://github.com/GiapKun/study4-audio-helper
-// @version      1.1.0
+// @version      1.2.0
 // @description  Trợ thủ luyện Reading TOEIC (Part 5, 6, 7) trên Study4: Đồng hồ 25s/câu, Phím tắt chọn A/B/C/D tự qua câu, Lọc & Che đáp án làm lại câu sai, Bôi đen từ vựng đẩy 1-click vào Anki.
 // @author       GiapKun
 // @match        https://study4.com/tests/*
@@ -419,6 +419,25 @@
         return data.result;
     };
 
+    // Đồng bộ AnkiWeb để thẻ mới có trên điện thoại. Lưu thêm thẻ khi đang đồng bộ thì chạy lại đúng 1 lần sau đó.
+    let ankiSyncRunning = false;
+    let ankiSyncQueued = false;
+    const syncAnkiWeb = async () => {
+        if (ankiSyncRunning) { ankiSyncQueued = true; return; }
+        ankiSyncRunning = true;
+        try {
+            do {
+                ankiSyncQueued = false;
+                await ankiInvoke('sync');
+            } while (ankiSyncQueued);
+            showToast('☁️ Đã đồng bộ AnkiWeb, bấm Sync trên điện thoại để nhận thẻ mới');
+        } catch (err) {
+            showToast(`⚠️ Thẻ đã lưu trên máy tính nhưng chưa đồng bộ được (${err.message}). Mở Anki và bấm Sync nhé`, 7000);
+        } finally {
+            ankiSyncRunning = false;
+        }
+    };
+
     const createAnkiModalAndButton = () => {
         const selBtn = document.createElement('button');
         selBtn.id = 's4-anki-SelectionBtn';
@@ -634,6 +653,7 @@
                     });
                     statusEl.innerHTML = `<span style="color:#15803d;font-weight:600;">🎉 Đã thêm thẻ "${escFront}" vào bộ thẻ "${escapeHtml(deck)}" thành công!</span>`;
                     setTimeout(() => backdrop.classList.remove('is-open'), 900);
+                    syncAnkiWeb(); // Chạy nền, lỗi đồng bộ không ảnh hưởng thẻ đã lưu
                 } catch (err) {
                     statusEl.innerHTML = `<span style="color:#b91c1c;">⚠️ Không kết nối được AnkiConnect (${escapeHtml(err.message)}). Hãy bật phần mềm Anki + cài addon AnkiConnect (2055492159) và thêm <code>https://study4.com</code> vào <code>webCorsOriginList</code>, hoặc bấm nút <b>Copy Flashcard</b> bên cạnh nhé!</span>`;
                 }
@@ -688,13 +708,13 @@
         .s4-log-opt.is-answer { color: #15803d; font-weight: 700; }
     `;
 
-    const showToast = (msg) => {
+    const showToast = (msg, ms = 2200) => {
         document.querySelector('.s4-toast')?.remove();
         const t = document.createElement('div');
         t.className = 's4-toast';
         t.textContent = msg;
         document.body.appendChild(t);
-        setTimeout(() => t.remove(), 2200);
+        setTimeout(() => t.remove(), ms);
     };
 
     const emptyStore = () => ({ v: 1, records: {}, attempts: {} });
@@ -1227,5 +1247,5 @@
         document.getElementById('s4-anki-modal-backdrop')?.remove();
     };
 
-    console.log('✅ [Study4 Reading & Part 5 Helper v1.1.0] Đã kích hoạt! Dùng phím A/B/C/D (hoặc 1/2/3/4) để chọn đáp án nhanh, J/K để chuyển câu.');
+    console.log('✅ [Study4 Reading & Part 5 Helper v1.2.0] Đã kích hoạt! Dùng phím A/B/C/D (hoặc 1/2/3/4) để chọn đáp án nhanh, J/K để chuyển câu.');
 })();
